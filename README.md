@@ -62,7 +62,7 @@ public internet, and there is one shared login for the whole household.
   That is all you need to back up.
 - **Timezone.** All month and day boundaries use one timezone (`APP_TIMEZONE`).
 
-[docs/DESIGN.md](docs/DESIGN.md) is the full specification, including the data model and every algorithm.
+[architecture/architecture.md](architecture/architecture.md) has the system diagram and full feature list. [docs/DESIGN.md](docs/DESIGN.md) is the full specification, including the data model and every algorithm.
 
 ## What you need
 
