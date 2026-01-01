@@ -112,8 +112,8 @@ async function main(): Promise<void> {
   say("Press Enter to accept a default shown in [brackets]. Secrets you type are hidden.");
 
   const major = Number(process.versions.node.split(".")[0]);
-  if (major < 20) {
-    throw new Error(`Node.js 20 or newer is required (this is ${process.versions.node}).`);
+  if (major < 22) {
+    throw new Error(`Node.js 22 or newer is required (this is ${process.versions.node}).`);
   }
   if (!existsSync(TEMPLATE_PATH)) {
     throw new Error(`${TEMPLATE_PATH} not found. Run this from the project's root folder.`);

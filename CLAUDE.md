@@ -23,7 +23,7 @@ that learns over time. It is self-hosted: one SQLite database, one shared login.
    day windows use one fixed timezone (`America/Chicago` by default; see DESIGN.md §14).
 
 ## Stack
-TypeScript (strict) · Next.js App Router, built as a PWA · Node.js 20+ · Prisma + SQLite · Tailwind CSS ·
+TypeScript (strict) · Next.js App Router, built as a PWA · Node.js 22+ · Prisma + SQLite · Tailwind CSS ·
 Zod · Vitest. Anthropic Claude API for receipt vision and categorization, behind the adapter in
 `src/server/ai/`. Plaid for bank sync.
 

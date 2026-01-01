@@ -79,7 +79,7 @@ A private, AI-driven budgeting app for a household of two people who share their
 |---|---|---|
 | Language | **TypeScript** (strict mode) | One language end-to-end. |
 | Framework | **Next.js 15+ (App Router)** built as a **PWA** | Phone UI + desktop view + backend API routes in one project. Installable to home screen; camera access for receipts. |
-| Runtime | **Node.js 20 LTS** | |
+| Runtime | **Node.js 22 LTS** | |
 | Database | **SQLite** via **Prisma ORM** | Perfect for home-hosted single-household use. Migratable to Postgres later with no model changes. |
 | AI provider | **Anthropic Claude API** | Vision for receipts; structured tool/JSON output for extraction + categorization. Provider abstracted behind an interface (Section 11) so it can be swapped. |
 | Styling | **Tailwind CSS** | Fast, mobile-first. |

@@ -66,7 +66,7 @@ public internet, and there is one shared login for the whole household.
 
 ## What you need
 
-- **Node.js 20 or newer** and a computer that can stay on (a home PC, mini PC, Raspberry Pi or a VPS).
+- **Node.js 22 or newer** and a computer that can stay on (a home PC, mini PC, Raspberry Pi or a VPS).
 - An **[Anthropic API key](https://console.anthropic.com/)** for receipt reading and categorization.
   Usage and estimated cost are shown under Settings.
 - A **[Plaid](https://dashboard.plaid.com/) developer account** to sync banks. Plaid's Sandbox
@@ -308,7 +308,7 @@ npm run build
 | Phone cannot open the app | Both devices must be on the same Tailscale network. If it still fails, allow inbound TCP port 3000 in the host firewall for your private network. |
 | The phone shows an old version after an update | Close and reopen the home-screen app; the service worker refreshes pages on the next load. |
 | "database is locked" | Two heavy writes collided; retry. Avoid copying `dev.db` while the app runs. Use `npm run backup`. |
-| `npm install` fails building `better-sqlite3` | Use Node 20 or newer; on Linux install a C++ toolchain (`build-essential`). |
+| `npm install` fails building `better-sqlite3` | Use Node 22 or newer; on Linux install a C++ toolchain (`build-essential`). |
 
 ## FAQ
 
