@@ -1,0 +1,82 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (never commit secrets; .env.example is intentionally tracked)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# prisma generated client (regenerated via `prisma generate` / postinstall)
+/src/generated/prisma
+
+# database (local SQLite file; never commit real data)
+# DATABASE_URL="file:./dev.db" resolves relative to the repo root (where
+# prisma commands run), not the prisma/ directory — so the actual file lands
+# at ./dev.db, not prisma/dev.db. Ignore both locations.
+/prisma/*.db
+/prisma/*.db-journal
+/*.db
+/*.db-journal
+
+# serwist / PWA build output (regenerated on every build)
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker-*.js
+/public/swe-worker-*.js.map
+
+# Claude Code local settings (per-developer, not shared)
+.claude/settings.local.json
+
+# receipt image uploads (docs/DESIGN.md §12: private household data, never
+# committed — same principle as never committing the SQLite DB)
+/storage/receipts/*
+!/storage/receipts/.gitkeep
+
+# local backup output (docs/DESIGN.md §16.5) — real financial data, never committed
+/backups/
+
+# runtime logs from the keep-alive Scheduled Task (docs/DESIGN.md §16.2/§16.6)
+/logs/
+/storage/funds/*
+!/storage/funds/.gitkeep
+
+# local receipt fixtures used for manual pipeline testing (docs/DESIGN.md §8).
+# Real receipts are real household data — same rule as /storage/receipts/*.
+/ReceiptTest.*

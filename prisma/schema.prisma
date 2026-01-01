@@ -1,0 +1,317 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Account {
+  id            String        @id @default(cuid())
+  name          String // "Joint Checking", "Visa", etc.
+  institution   String?
+  transactions  Transaction[]
+  importBatches ImportBatch[]
+  createdAt     DateTime      @default(now())
+
+  // Live bank connection (Section 7.6) — null for an account added by hand and not yet linked.
+  plaidItemId         String?
+  plaidItem           PlaidItem? @relation(fields: [plaidItemId], references: [id])
+  plaidAccountId      String?    @unique // Plaid's own per-account identifier within the Item
+  currentBalanceCents Int? // last-known live balance from Plaid, refreshed each sync
+  balanceUpdatedAt    DateTime?
+
+  // What kind of account Plaid says this is (refreshed each sync): type is
+  // "depository" | "credit" | "loan" | "investment" | "other"; subtype is e.g.
+  // "checking", "savings", "credit card". It decides which side of "how much money do
+  // we have" the balance is on: a credit card's balance is what is OWED, so it
+  // subtracts. Null until the first sync after this was added.
+  plaidType    String?
+  plaidSubtype String?
+
+  balanceSnapshots BalanceSnapshot[]
+}
+
+// One bank-reported balance per account per day (America/Chicago), recorded at each
+// sync: the raw number Plaid gave (for a credit card, the amount owed). Together with
+// the transactions they let the Money tab draw how the total has grown. A snapshot is
+// an observation of what the bank said that day, not a computed total, so it is stored;
+// the totals built from them never are (CLAUDE.md rule 5).
+model BalanceSnapshot {
+  id           String   @id @default(cuid())
+  account      Account  @relation(fields: [accountId], references: [id])
+  accountId    String
+  day          String // "YYYY-MM-DD" in America/Chicago
+  balanceCents Int
+  capturedAt   DateTime @default(now())
+
+  @@unique([accountId, day])
+  @@index([day])
+}
+
+// One real-world bank login (Section 7.6) — a single Item can cover multiple
+// Accounts (e.g. checking + savings under one bank login).
+model PlaidItem {
+  id              String    @id @default(cuid())
+  plaidItemId     String    @unique // Plaid's own item_id
+  accessToken     String // sensitive — server-only, never sent to the client
+  institutionName String?
+  syncCursor      String? // /transactions/sync's cursor, for incremental pulls
+  kind            String    @default("bank") // "bank" (transactions) | "investment" (balances only, e.g. Example Brokerage; Section 10.10)
+  lastSyncedAt    DateTime?
+  createdAt       DateTime  @default(now())
+  accounts        Account[]
+}
+
+model ImportBatch {
+  id             String        @id @default(cuid())
+  account        Account       @relation(fields: [accountId], references: [id])
+  accountId      String
+  fileName       String
+  rowCount       Int
+  insertedCount  Int
+  duplicateCount Int
+  upgradedCount  Int // pending rows upgraded to posted
+  importedAt     DateTime      @default(now())
+  transactions   Transaction[]
+}
+
+model Transaction {
+  id            String      @id @default(cuid())
+  account       Account     @relation(fields: [accountId], references: [id])
+  accountId     String
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id])
+  importBatchId String
+
+  postedDate     DateTime // parsed from Date
+  rawDescription String // original, untouched
+  normalizedDesc String // cleaned merchant string (Section 7.2)
+  merchant       String? // best-effort extracted merchant name
+  amountCents    Int // signed; negative = debit
+  balanceCents   Int? // null for pending
+  status         String // "pending" | "posted"
+  fingerprint    String // Section 7.3 — computed identically for Plaid-sourced rows, as a cross-source dedup safety net
+  checkNumber    String?
+  plaidTransactionId String? @unique // Plaid's own stable transaction id (Section 7.6); null for rows that did not come from Plaid
+
+  // categorization (transaction-level; overridden by receipt line items if reconciled)
+  budgetLineId   String?
+  budgetLine     BudgetLine?   @relation(fields: [budgetLineId], references: [id])
+  itemCategoryId String?
+  itemCategory   ItemCategory? @relation(fields: [itemCategoryId], references: [id])
+  confidence     Float? // 0..1
+  categorizedBy  String? // "rule" | "ai" | "user"
+  reviewed       Boolean       @default(false)
+
+  // One-off spending the household has chosen to keep out of the budget (a
+  // honeymoon, a move, a medical event). The row stays — it is a real bank
+  // record, and deleting it would let the next Plaid sync re-import it, since
+  // the fingerprint that prevents duplicates goes with it — but it
+  // contributes nothing to any BudgetLine's spentCents and drops out of the
+  // Review Queue. Never inferred; only ever set explicitly.
+  excludedFromBudget Boolean @default(false)
+
+  // Set when the household skips this transaction in the card review. The
+  // Review Queue sorts anything skipped after everything not skipped (and the
+  // most recently skipped last), so a skipped card goes to the bottom instead
+  // of coming straight back on top. Cleared never: once reviewed the row
+  // leaves the queue anyway.
+  skippedAt DateTime?
+
+  // Money from this charge that came back some other way (cash taken out in
+  // Las Vegas, then won back). Positive cents, never more than the charge. Only
+  // `abs(amountCents) - recoupCents` counts as spending on the budget line (see
+  // chargedCents.ts). The bank amount itself is never altered.
+  recoupCents Int @default(0)
+
+  // The budget month this charge counts toward when that isn't the month it
+  // posted: rent paid on Oct 28 for November, say. UTC midnight on the 1st of that
+  // month. Null (the default) means the month it posted. Only the spending math
+  // reads it; the bank's own `postedDate` and the dedup fingerprint never change.
+  countsTowardMonth DateTime?
+
+  // The household's own free-text note on this transaction (Transactions detail,
+  // docs/DESIGN.md §10.12). Never read by categorization or dedup.
+  note String?
+
+  receipt Receipt? // reconciled receipt, if any
+
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, fingerprint])
+  @@index([postedDate])
+  @@index([status])
+  @@index([excludedFromBudget])
+}
+
+model Receipt {
+  id            String            @id @default(cuid())
+  imagePath     String // stored file path (local)
+  merchant      String?
+  purchaseDate  DateTime?
+  subtotalCents Int?
+  taxCents      Int?
+  tipCents      Int?
+  totalCents    Int?
+  status        String // "unprocessed" | "extracted" | "reconciled" | "unmatched"
+  transaction   Transaction?      @relation(fields: [transactionId], references: [id])
+  transactionId String?           @unique
+  lineItems     ReceiptLineItem[]
+  createdAt     DateTime          @default(now())
+}
+
+model ReceiptLineItem {
+  id             String        @id @default(cuid())
+  receipt        Receipt       @relation(fields: [receiptId], references: [id])
+  receiptId      String
+  name           String
+  quantity       Float         @default(1)
+  unitPriceCents Int?
+  lineTotalCents Int
+  itemCategory   ItemCategory? @relation(fields: [itemCategoryId], references: [id])
+  itemCategoryId String?
+  budgetLine     BudgetLine?   @relation(fields: [budgetLineId], references: [id])
+  budgetLineId   String?
+  confidence     Float?
+  categorizedBy  String? // "rule" | "ai" | "user"
+  reviewed       Boolean       @default(false)
+}
+
+// ---- Two-level category system ----
+
+model ItemCategory { // fine-grained: Produce, Snacks, Body Care...
+  id           String            @id @default(cuid())
+  name         String            @unique
+  budgetLine   BudgetLine        @relation(fields: [budgetLineId], references: [id])
+  budgetLineId String // default roll-up target
+  lineItems    ReceiptLineItem[]
+  transactions Transaction[]
+}
+
+model BudgetGroup { // EveryDollar group: Food, Housing...
+  id            String       @id @default(cuid())
+  name          String
+  sortOrder     Int          @default(0)
+  budgetMonth   BudgetMonth  @relation(fields: [budgetMonthId], references: [id])
+  budgetMonthId String
+  lines         BudgetLine[]
+}
+
+model BudgetLine { // EveryDollar line: Groceries, Rent...
+  id                  String            @id @default(cuid())
+  group               BudgetGroup       @relation(fields: [groupId], references: [id])
+  groupId             String
+  name                String
+  plannedCents        Int               @default(0)
+  isSinkingFund       Boolean           @default(false)
+  sinkingBalanceCents Int               @default(0) // carried across months if sinking fund
+  icon                String? // lucide icon key (§10.x Funds), e.g. "gift", "dog" -- null for non-fund lines
+  imagePath           String? // optional custom Fund photo, overrides `icon` when set; bare filename under storage/funds (see src/server/budget/fundImages.ts). Null = fall back to `icon`.
+  targetCents         Int? // Fund goal amount (§10.x); null = no goal set
+  isSavingsPool       Boolean           @default(false) // the one household-wide "Savings Pool" line (§10.x) that regular lines' monthly leftover sweeps into -- a specialization of isSinkingFund, not a replacement for it
+  sortOrder           Int               @default(0)
+  itemCategories      ItemCategory[]
+  lineItems           ReceiptLineItem[]
+  transactions        Transaction[]
+  // spentCents is computed at query time = sum of assigned txns/line items in the month
+}
+
+model BudgetMonth {
+  id        String        @id @default(cuid())
+  year      Int
+  month     Int // 1..12
+  groups    BudgetGroup[]
+  incomes   Income[]
+  status    String // "draft" | "confirmed"
+  createdAt DateTime      @default(now())
+
+  @@unique([year, month])
+}
+
+model Income {
+  id            String      @id @default(cuid())
+  budgetMonth   BudgetMonth @relation(fields: [budgetMonthId], references: [id])
+  budgetMonthId String
+  source        String // "Paycheck A", "Paycheck B", etc.
+  expectedCents Int
+  expectedDate  DateTime?
+  actualCents   Int? // filled when the deposit is detected/confirmed
+  receivedDate  DateTime?
+
+  // One-off pay added by hand from the home page calendar (a bonus, a third
+  // paycheck in a 3-Friday month): not part of the plan, so roll-forward does NOT
+  // copy it into the next month, and it can be removed. Planned paychecks are
+  // never extra.
+  isExtra Boolean @default(false)
+}
+
+model CategorizationRule {
+  id             String    @id @default(cuid())
+  matchType      String // "merchant_exact" | "merchant_contains" | "keyword"
+  pattern        String // normalized merchant or keyword
+  itemCategoryId String?
+  budgetLineId   String?
+  hitCount       Int       @default(0)
+  lastUsedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([matchType, pattern])
+}
+
+// "Alert if charged again" (docs/DESIGN.md §10.7): a merchant the household wants
+// to hear about if it bills them again — a subscription they believe they have
+// cancelled. An alert is never stored: it is any posted debit matching `pattern`
+// dated after max(sinceDate, acknowledgedThrough), computed at query time
+// (chargeWatch.ts), so there is nothing to drift out of sync with the
+// transactions.
+model ChargeWatch {
+  id                  String    @id @default(cuid())
+  pattern             String    @unique // uppercase text matched against Transaction.normalizedDesc
+  label               String // what the alert calls it, e.g. "CURSOR"
+  sinceDate           DateTime // the flagged charge's date; only later charges alert
+  acknowledgedThrough DateTime? // charges dated up to here have been dismissed
+  createdAt           DateTime  @default(now())
+}
+
+// A recurring charge the household has signed up for (docs/DESIGN.md §10.11): a
+// filter subscription, an annual insurance premium, a streaming plan. Only the facts
+// the household entered are stored. The next renewal date, the monthly equivalent and
+// the yearly total are always derived on read (CLAUDE.md rule 5): renewals fall on
+// `anchorDate` plus whole multiples of `intervalMonths`, so nothing has to be
+// advanced when a charge posts.
+model Subscription {
+  id             String   @id @default(cuid())
+  name           String
+  amountCents    Int
+  intervalMonths Int // 1 monthly, 3 quarterly, 6 twice a year, 12 yearly
+  anchorDate     DateTime // UTC midnight of a real charge date; later renewals repeat its day of month
+  status         String   @default("active") // "active" | "paused"
+  matchPattern   String? // uppercase fragment of the statement descriptor, to show the last real charge
+  note           String? // how to cancel or who to contact
+  createdAt      DateTime @default(now())
+}
+
+// A suggested recurring charge the household said is not a subscription (docs/DESIGN.md
+// §10.13), so the detector stops suggesting it. Only ever set explicitly.
+model RecurringDismissal {
+  id        String   @id @default(cuid())
+  pattern   String   @unique // uppercase normalizedDesc
+  createdAt DateTime @default(now())
+}
+
+model AiUsageLog {
+  id           String   @id @default(cuid())
+  operation    String // "categorizeItem" | "extractReceipt"
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  occurredAt   DateTime @default(now())
+
+  @@index([occurredAt])
+}

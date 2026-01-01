@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  typecheck-and-test:
+    runs-on: ubuntu-latest
+    env:
+      # Plain, non-secret placeholder so prisma.config.ts can load without
+      # throwing on a missing var. No real database is used in CI.
+      DATABASE_URL: "file:./dev.db"
+      # `next typecheck` runs `next typegen`, which touches Serwist's
+      # Next.js plugin in a Turbopack context it doesn't support. Harmless
+      # (the actual dev/build scripts force webpack — see next.config.ts) —
+      # this just keeps CI logs clean.
+      SERWIST_SUPPRESS_TURBOPACK_WARNING: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # npm ci's postinstall already runs `prisma generate`, but this is
+      # explicit and cheap so typecheck never depends on install-script
+      # ordering.
+      - run: npx prisma generate
+
+      - run: npm run typecheck
+
+      - run: npm test

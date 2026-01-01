@@ -1,0 +1,503 @@
+@import "tailwindcss";
+
+/**
+ * "Playful Partner" design tokens (docs/DESIGN.md Phase 6 polish, chosen
+ * 2026-08-09 from three researched directions — see the household-UX
+ * research this was built from: warm-but-clean neutrals, ONE bold coral
+ * accent used for primary actions/brand moments, and a 3-tier pacing-aware
+ * status scale (good / caution / over) that avoids alarm-red for an everyday
+ * overspend, per the finding that punitive red trains a less-engaged spouse
+ * to feel judged and disengage. See src/server/budget/lineStatus.ts for the
+ * pacing logic that decides which of the three a given budget line is in.
+ *
+ * ---------------------------------------------------------------------------
+ * ELEVATION MODEL — read this before changing any shadow.
+ *
+ * Depth here is built from SOLID OFFSET edges (`0 4px 0 <color>`), not blurred
+ * drop shadows. This is deliberate and load-bearing:
+ *
+ *   1. A blurred shadow needs a light ground to read against. On this app's
+ *      dark theme it disappears almost entirely, which meant dark mode got
+ *      none of the depth light mode had — the same visual system had to be
+ *      re-tuned twice and still didn't match.
+ *   2. A solid offset is an opaque band of color. It reads identically on any
+ *      ground, so ONE set of component rules gives both themes the same
+ *      physical weight, with only the underside color swapped.
+ *
+ * Every raised surface therefore pairs a 2px border with an opaque underside
+ * (`--line-strong` for neutral surfaces, a darker shade of the fill for
+ * colored ones). Pressing a control moves it DOWN onto its own underside —
+ * translate-y plus a shrunk offset — so the press is a real displacement
+ * rather than a fade.
+ *
+ * Every token is a plain CSS custom property redefined under
+ * prefers-color-scheme: dark and then re-exposed via `@theme inline` so
+ * Tailwind generates ordinary utilities (bg-accent, text-good, etc.) that
+ * automatically track light/dark with NO `dark:` variant needed at the call
+ * site — new code should prefer these tokens over Tailwind's default palette.
+ */
+:root {
+  /* The ground must sit visibly BELOW the cards or elevation has nothing to
+     read against. ~7% luminance below the pure-white card. */
+  --surface: #f2ebe4;
+  --card: #ffffff;
+  --surface-2: #ece0d6;
+  --line: #e2d5c9;
+  /* The opaque underside of every raised neutral surface. Must be clearly
+     darker than --line (which is only the hairline) or the offset reads as a
+     rendering artifact instead of a lit edge. */
+  --line-strong: #cdbaa9;
+  --ink: #241d1a;
+  --ink-soft: #7b6b60;
+
+  --accent: #e8604c;
+  --accent-hover: #ef6d59;
+  --accent-dark: #bc4331;
+  --accent-soft: #fde3dc;
+  --on-accent: #ffffff;
+
+  --good: #3f9a60;
+  --good-dark: #2d7146;
+  --good-soft: #dcf2e2;
+  --caution: #c98a1f;
+  --caution-dark: #9a6813;
+  --caution-soft: #fbeed0;
+  --over: #cf6a3f;
+  --over-dark: #a34c26;
+  --over-soft: #fae1d2;
+  --danger: #c1352b;
+  --danger-dark: #93251d;
+  --danger-soft: #f8dcd9;
+
+  /* ---- Category identity palette -------------------------------------
+     Wayfinding only: which budget group am I looking at. Deliberately kept
+     separate from the good/caution/over scale above, which means STATE. A
+     group's color never changes with its spending, and a status color is
+     never used to identify a group, so the two can sit on the same card
+     without either being misread as the other. Assigned deterministically
+     from the group name — see src/server/budget/categoryColors.ts. */
+  --cat-clay: #c2542f;
+  --cat-clay-soft: #fbe4d8;
+  --cat-amber: #a8760f;
+  --cat-amber-soft: #f9ecc9;
+  --cat-green: #45853a;
+  --cat-green-soft: #e0f0da;
+  --cat-teal: #24847a;
+  --cat-teal-soft: #d3eeea;
+  --cat-blue: #356cb0;
+  --cat-blue-soft: #d9e6f6;
+  --cat-violet: #6a51ad;
+  --cat-violet-soft: #e4ddf5;
+  --cat-plum: #a84577;
+  --cat-plum-soft: #f7dcea;
+  --cat-sand: #745c49;
+  --cat-sand-soft: #ebe0d5;
+
+  --hard-sm: 0 2px 0 var(--line-strong);
+  --hard-md: 0 4px 0 var(--line-strong);
+  --hard-lg: 0 6px 0 var(--line-strong);
+  /* Casts UPWARD — the bottom tab bar is the one surface that sits above the
+     content scrolling beneath it, so its edge falls the opposite way. */
+  --elevation-nav: 0 -3px 0 var(--line);
+  --overlay: rgba(36, 29, 26, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Same principle inverted: the card sits ABOVE the ground, so it's the
+       lighter of the two, and the underside goes to near-black. The step is
+       deliberately wide — this is the only thing separating surfaces here,
+       since a blurred shadow would be invisible at these luminances. */
+    --surface: #14100e;
+    --card: #251e1b;
+    --surface-2: #362b25;
+    --line: #3d312a;
+    --line-strong: #0a0806;
+    --ink: #fbede6;
+    --ink-soft: #b8a396;
+
+    --accent: #f0806b;
+    --accent-hover: #f38f7c;
+    --accent-dark: #9c3f2c;
+    --accent-soft: #40251b;
+    --on-accent: #2c140d;
+
+    --good: #82c896;
+    --good-dark: #3f6b4c;
+    --good-soft: #26362a;
+    --caution: #e5b565;
+    --caution-dark: #7d5f2a;
+    --caution-soft: #3a2f1e;
+    --over: #ef9873;
+    --over-dark: #83442a;
+    --over-soft: #3d2820;
+    --danger: #e2685c;
+    --danger-dark: #7d2b23;
+    --danger-soft: #45211e;
+
+    /* Category hues invert: the saturated tone lightens so it stays legible
+       on a dark card, and the "soft" tint becomes a deep shade of the same
+       hue rather than a pale one. */
+    --cat-clay: #f0906a;
+    --cat-clay-soft: #3d2419;
+    --cat-amber: #e5b95f;
+    --cat-amber-soft: #3a2f18;
+    --cat-green: #8fcc7e;
+    --cat-green-soft: #26361f;
+    --cat-teal: #6ecfc2;
+    --cat-teal-soft: #1c3733;
+    --cat-blue: #7fb2ea;
+    --cat-blue-soft: #1e2e42;
+    --cat-violet: #a998e8;
+    --cat-violet-soft: #2a2340;
+    --cat-plum: #e88bb8;
+    --cat-plum-soft: #3d2130;
+    --cat-sand: #c4ab94;
+    --cat-sand-soft: #33291f;
+
+    --elevation-nav: 0 -3px 0 var(--line);
+    --overlay: rgba(0, 0, 0, 0.68);
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+
+  --color-accent: var(--accent);
+  --color-accent-dark: var(--accent-dark);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-caution: var(--caution);
+  --color-caution-soft: var(--caution-soft);
+  --color-over: var(--over);
+  --color-over-soft: var(--over-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-overlay: var(--overlay);
+
+  --color-cat-clay: var(--cat-clay);
+  --color-cat-clay-soft: var(--cat-clay-soft);
+  --color-cat-amber: var(--cat-amber);
+  --color-cat-amber-soft: var(--cat-amber-soft);
+  --color-cat-green: var(--cat-green);
+  --color-cat-green-soft: var(--cat-green-soft);
+  --color-cat-teal: var(--cat-teal);
+  --color-cat-teal-soft: var(--cat-teal-soft);
+  --color-cat-blue: var(--cat-blue);
+  --color-cat-blue-soft: var(--cat-blue-soft);
+  --color-cat-violet: var(--cat-violet);
+  --color-cat-violet-soft: var(--cat-violet-soft);
+  --color-cat-plum: var(--cat-plum);
+  --color-cat-plum-soft: var(--cat-plum-soft);
+  --color-cat-sand: var(--cat-sand);
+  --color-cat-sand-soft: var(--cat-sand-soft);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-nunito), var(--font-geist-sans);
+
+  /* Override Tailwind's OWN shadow keys so existing shadow-* usage inherits
+     the solid-offset scale — must be @theme INLINE (not plain @theme), same
+     reason the colors above use it: plain @theme resolves the value at
+     CSS-generation time and the dark-mode redefinition never applies. */
+  --shadow-sm: var(--hard-sm);
+  --shadow-md: var(--hard-md);
+  --shadow-lg: var(--hard-lg);
+  --shadow-nav: var(--elevation-nav);
+
+  --ease-springy: cubic-bezier(0.15, 1.15, 0.6, 1);
+}
+
+body {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/**
+ * Component layer. These exist because the same 15-utility button/card string
+ * was previously repeated across ~30 call sites, which is how the press,
+ * focus, and elevation treatments drifted out of sync between screens. One
+ * definition here keeps every surface physically consistent.
+ */
+@layer components {
+  /* ---- Raised surfaces ---------------------------------------------- */
+  .card {
+    border-radius: 1.5rem;
+    border: 2px solid var(--line);
+    background: var(--card);
+    box-shadow: var(--hard-md);
+  }
+
+  /* ---- Buttons ------------------------------------------------------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    /* 44px — the minimum comfortable touch target on a phone. */
+    min-height: 2.75rem;
+    border-radius: 1rem;
+    border: 2px solid transparent;
+    padding: 0.5rem 1.25rem;
+    font-family: var(--font-display);
+    font-size: 0.9375rem;
+    font-weight: 800;
+    letter-spacing: 0.005em;
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      transform 90ms ease,
+      box-shadow 90ms ease,
+      background-color 140ms ease;
+  }
+
+  /* The press: the control travels down onto its own underside, and the
+     underside shrinks by the same amount, so the bottom edge stays put. */
+  .btn:not(:disabled):active {
+    transform: translateY(3px);
+  }
+
+  .btn:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.8125rem;
+    border-radius: 0.75rem;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 4px 0 var(--accent-dark);
+  }
+  .btn-primary:not(:disabled):hover {
+    background: var(--accent-hover);
+  }
+  .btn-primary:not(:disabled):active {
+    box-shadow: 0 1px 0 var(--accent-dark);
+  }
+
+  .btn-secondary {
+    background: var(--card);
+    color: var(--ink);
+    border-color: var(--line);
+    box-shadow: 0 4px 0 var(--line-strong);
+  }
+  .btn-secondary:not(:disabled):hover {
+    background: var(--surface-2);
+  }
+  .btn-secondary:not(:disabled):active {
+    box-shadow: 0 1px 0 var(--line-strong);
+  }
+
+  /* Icon-only square control (modal close, edit pencil). */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    border-radius: 1rem;
+    border: 2px solid var(--line);
+    background: var(--card);
+    color: var(--ink-soft);
+    box-shadow: 0 3px 0 var(--line-strong);
+    cursor: pointer;
+    transition:
+      transform 90ms ease,
+      box-shadow 90ms ease,
+      color 140ms ease;
+  }
+  .btn-icon:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-icon:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--line-strong);
+  }
+  .btn-icon:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Round floating action button (Funds "add"). Same press mechanic as .btn,
+     sized as a circle rather than a pill. */
+  .fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 4rem;
+    width: 4rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 5px 0 var(--accent-dark);
+    cursor: pointer;
+    transition:
+      transform 90ms ease,
+      box-shadow 90ms ease,
+      background-color 140ms ease;
+  }
+  .fab:hover {
+    background: var(--accent-hover);
+  }
+  .fab:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 var(--accent-dark);
+  }
+  .fab:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  /* Filled brand-colored panel (the dashboard's "left to spend" hero). Same
+     elevation language as .card, with the fill's own darker shade as the
+     underside instead of the neutral --line-strong. */
+  .card-accent {
+    border-radius: 1.5rem;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 0 6px 0 var(--accent-dark);
+  }
+
+  /* ---- Form fields ---------------------------------------------------- */
+  .input {
+    min-height: 2.75rem;
+    border-radius: 0.875rem;
+    border: 2px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+  .input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  /* ---- Progress ------------------------------------------------------- */
+  .track {
+    height: 0.75rem;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 2px solid var(--line);
+  }
+  .track > * {
+    height: 100%;
+    border-radius: 999px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-icon,
+  .fab {
+    transition: none;
+  }
+  .btn:not(:disabled):active,
+  .btn-icon:active,
+  .fab:active {
+    transform: none;
+  }
+}
+
+/* iOS Safari auto-zooms on focusing any input with a computed font-size
+   under 16px — reads as janky/non-native (PWA polish research). Every text
+   input/select/textarea in this app renders at 14px; floor it at 16px
+   specifically for touch, not desktop-with-a-mouse. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/*
+ * Money in & out chart series colors (docs/DESIGN.md section 10.8): blue = in,
+ * orange = out. Validated with the data-viz palette validator as a pair against
+ * the card surface in each mode (all five checks pass; worst colorblind-
+ * simulated separation DE 24.7 light / 26.8 dark, the target being 8). The
+ * dark values are the same hues stepped for the dark surface, not an automatic flip.
+ */
+.viz-money {
+  --viz-in: #2a78d6;
+  --viz-out: #eb6834;
+  /* Categorical slots 1-6 in the validated order (blue, orange, aqua, yellow, magenta, green),
+     each with the label ink (white or near-black) that reads best on that fill. */
+  --viz-1: #2a78d6;
+  --viz-1-ink: #0b0b0b;
+  --viz-2: #eb6834;
+  --viz-2-ink: #0b0b0b;
+  --viz-3: #1baf7a;
+  --viz-3-ink: #0b0b0b;
+  --viz-4: #eda100;
+  --viz-4-ink: #0b0b0b;
+  --viz-5: #e87ba4;
+  --viz-5-ink: #0b0b0b;
+  --viz-6: #008300;
+  --viz-6-ink: #ffffff;
+  --viz-other: #9a978f;
+  --viz-other-ink: #0b0b0b;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-money {
+    --viz-in: #3987e5;
+    --viz-out: #d95926;
+    --viz-1: #3987e5;
+    --viz-1-ink: #0b0b0b;
+    --viz-2: #d95926;
+    --viz-2-ink: #0b0b0b;
+    --viz-3: #199e70;
+    --viz-3-ink: #0b0b0b;
+    --viz-4: #c98500;
+    --viz-4-ink: #0b0b0b;
+    --viz-5: #d55181;
+    --viz-5-ink: #0b0b0b;
+    --viz-6: #0ca30c;
+    --viz-6-ink: #0b0b0b;
+    --viz-other: #7a776f;
+    --viz-other-ink: #0b0b0b;
+  }
+}
+
+/* Demo mode (src/app/DemoMode.tsx): every element holding a number is blurred. */
+html[data-demo="on"] [data-demo-blur] {
+  /* Scales with the text: a fixed 7px left big headline figures readable. The first line is the fallback. */
+  filter: blur(8px);
+  filter: blur(max(8px, 0.4em));
+  user-select: none;
+}
+/* Elements inside an SVG (chart labels): Safari ignores blur() there, so use the SVG filter. */
+html[data-demo="on"] svg [data-demo-blur] {
+  filter: url(#demo-blur);
+}
+/* Until DemoMode has marked the page, show nothing, so no real number flashes on load. */
+html[data-demo="on"]:not([data-demo-ready]) body {
+  visibility: hidden;
+}
