@@ -287,7 +287,7 @@ npm run build
 
 ## What it costs
 
-- **The software:** free (MIT).
+- **The software:** free (Apache 2.0).
 - **Hosting:** whatever machine you already have, or a small VPS.
 - **Anthropic:** pay per use. Categorizing a transaction is a small text request and reading a receipt is
   an image request; Settings shows token counts and an estimated cost for each, so you can watch it. Rules
@@ -367,4 +367,4 @@ components live in `src/app/`.
 
 ## License
 
-[MIT](LICENSE)
+[Apache License 2.0](LICENSE). Anyone may use, modify and share this software, including commercially, as long as they keep the license and copyright notices and mark their changes. Contributors keep ownership of their own work; nothing here transfers ownership of the project to anyone who uses it. The software is provided without warranty.
