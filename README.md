@@ -76,7 +76,7 @@ public internet, and there is one shared login for the whole household.
 ## Quick start
 
 ```bash
-git clone <this repository> budgeting
+git clone https://github.com/sskaar/Financial-Skaaring.git budgeting
 cd budgeting
 npm install
 npm run setup
